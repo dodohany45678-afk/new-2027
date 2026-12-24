@@ -224,7 +224,7 @@
   <canvas id="bg-canvas"></canvas>
   <canvas id="confetti-canvas"></canvas>
 
-  <audio id="bg-music" loop playsinline preload="auto">
+  <audio id="bg-music" autoplay loop playsinline preload="auto">
     <source src="./ssstik.io_1798137523287.mp3" type="audio/mpeg" />
     <source src="./song.mp3" type="audio/mpeg" />
   </audio>
@@ -235,7 +235,7 @@
       <span class="vinyl-hole"></span>
     </div>
     <div class="vinyl-title">زحمة حياتي • مصطفى حجاج</div>
-    <div id="vinyl-status" class="vinyl-status">اضغط على الأسطوانة لتشغيل الصوت</div>
+    <div id="vinyl-status" class="vinyl-status">جارٍ محاولة التشغيل التلقائي...</div>
   </div>
 
   <section id="countdown-screen" class="screen active">
@@ -301,12 +301,23 @@
       vinylStatus.textContent = playing ? 'شغال الآن' : 'اضغط على الأسطوانة لتشغيل الصوت';
     }
 
-    function unlockAndPlay() {
+    function attemptAutoplay() {
       if (!bgMusic) return;
       bgMusic.muted = false;
       bgMusic.play().then(syncVinyl).catch(() => {
-        vinylStatus.textContent = 'المتصفح يحتاج ضغطة مباشرة على الأسطوانة';
+        // محاولة بديلة بصوت مكتوم مؤقتًا ثم فك الكتم لو سمح المتصفح
+        bgMusic.muted = true;
+        bgMusic.play().then(() => {
+          bgMusic.muted = false;
+          syncVinyl();
+        }).catch(syncVinyl);
       });
+    }
+
+    function unlockAndPlay() {
+      if (!bgMusic) return;
+      bgMusic.muted = false;
+      bgMusic.play().then(syncVinyl).catch(syncVinyl);
     }
 
     bgMusic.addEventListener('play', syncVinyl);
@@ -327,7 +338,12 @@
       }, { passive: true });
     });
 
-    unlockAndPlay();
+    window.addEventListener('load', () => {
+      attemptAutoplay();
+      setTimeout(() => {
+        if (bgMusic.paused) attemptAutoplay();
+      }, 600);
+    });
 
     const screens = {
       countdown: document.getElementById('countdown-screen'),
